@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
     Search, ShoppingCart, Bell, CheckCircle2, Truck, Home,
     Phone, Star, Receipt, MapPin, Plus, Minus, Target, ChevronLeft,
-    Package, User, HelpCircle, FileText, ChevronRight, X
+    Package, User, HelpCircle, FileText, ChevronRight, X, Loader2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import HomeNavbar from '../components/home/HomeNavbar';
@@ -10,6 +10,7 @@ import { articles } from '../data/siteData';
 import showAlert from '../utils/swal';
 import { useUser } from '../context/UserContext';
 import { useParams, Link, useNavigate } from 'react-router-dom';
+import { api } from '../utils/api';
 
 const OrderTrackingPage = () => {
     const { orderId } = useParams();
@@ -30,27 +31,22 @@ const OrderTrackingPage = () => {
 
         setIsSubmittingReturn(true);
         try {
-            const response = await fetch('http://localhost:5000/api/logistics/returns', {
+            await api('/returns', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     orderId: orderId,
-                    reason: returnReason,
-                    userId: user?.id
+                    reason: returnReason
                 })
             });
-            const data = await response.json();
-            if (data.success) {
-                showAlert({
-                    title: 'Return Initialized',
-                    text: 'Your return request has been logged into the manifest. Pickup will be scheduled.',
-                    icon: 'success'
-                });
-                setIsReturnModalOpen(false);
-            }
+            showAlert({
+                title: 'Return Initialized',
+                text: 'Your return request has been logged into the manifest. Pickup will be scheduled.',
+                icon: 'success'
+            });
+            setIsReturnModalOpen(false);
         } catch (error) {
             console.error('Return Error:', error);
-            showAlert({ title: 'Logistics Error', text: 'Unable to communicate with Returns Gateway.', icon: 'error' });
+            showAlert({ title: 'Logistics Error', text: error.message || 'Unable to communicate with Returns Gateway.', icon: 'error' });
         } finally {
             setIsSubmittingReturn(false);
         }
@@ -69,22 +65,18 @@ const OrderTrackingPage = () => {
             }
 
             try {
-                // In a real app, this would be a protected endpoint
-                const response = await fetch(`http://localhost:5000/api/logistics/status/${orderId}`);
-                const data = await response.json();
-                if (data.success) {
-                    setOrder(data.data);
-                    // Calculate progress based on status
-                    const statusMap = {
-                        'Order Placed': 25,
-                        'Confirmed': 40,
-                        'Packed': 60,
-                        'Shipped': 80,
-                        'Out for Delivery': 95,
-                        'Delivered': 100
-                    };
-                    setProgress(statusMap[data.data.status] || 10);
-                }
+                const data = await api(`/orders/${orderId}`);
+                setOrder(data);
+
+                // Calculate progress based on status
+                const statusMap = {
+                    'Pending': 20,
+                    'Processing': 40,
+                    'Shipped': 70,
+                    'Out for Delivery': 90,
+                    'Delivered': 100
+                };
+                setProgress(statusMap[data.status] || 15);
             } catch (error) {
                 console.error('Fetch Order Error:', error);
             } finally {
@@ -96,17 +88,18 @@ const OrderTrackingPage = () => {
     }, [orderId]);
 
     if (loading) return (
-        <div className="h-screen flex items-center justify-center bg-white">
-            <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+        <div className="h-screen flex items-center justify-center bg-white flex-col gap-6">
+            <Loader2 className="animate-spin size-12 text-primary" />
+            <p className="font-black text-gray-400 uppercase tracking-[0.3em] text-[10px] italic">Retrieving Logistic Manifest...</p>
         </div>
     );
 
-    if (!order && orderId) return (
-        <div className="h-screen flex flex-col items-center justify-center bg-white gap-4 p-8 text-center">
-            <Package size={64} className="text-gray-200" />
-            <h2 className="text-2xl font-black italic uppercase">Manifest Not Found</h2>
-            <p className="text-gray-500 max-w-md">We couldn't retrieve the logistics data for Order #{orderId}. Please check the ID and try again.</p>
-            <Link to="/" className="mt-4 px-8 py-3 bg-primary text-white font-black rounded-2xl shadow-lg">Back to Hub</Link>
+    if (!order) return (
+        <div className="h-screen flex flex-col items-center justify-center bg-white gap-4 p-8 text-center uppercase italic">
+            <Package size={64} className="text-gray-100 mb-4" />
+            <h2 className="text-2xl font-black tracking-tighter">Manifest Not Found</h2>
+            <p className="text-gray-400 text-xs font-bold tracking-[0.2em]">Deployment hash #{orderId} is currently unmapped.</p>
+            <Link to="/profile" className="mt-8 px-10 py-5 bg-gray-900 text-white font-black rounded-2xl shadow-2xl shadow-gray-900/10 text-[10px] tracking-widest uppercase">Back to Hub</Link>
         </div>
     );
 
@@ -157,7 +150,7 @@ const OrderTrackingPage = () => {
                                 Operations
                             </Link>
                             <span className="opacity-30">/</span>
-                            <span className="text-gray-900">Manifest #{currentOrder._id}</span>
+                            <span className="text-gray-900">Manifest #{order.id || order._id}</span>
                         </nav>
 
                         <div className="flex justify-between items-start gap-4">
@@ -203,10 +196,10 @@ const OrderTrackingPage = () => {
                     <section className="p-8 space-y-8">
                         <p className="text-[10px] font-black uppercase tracking-[0.3em] text-gray-300">Operations Protocol</p>
                         <div className="space-y-0 relative">
-                            {currentOrder.timeline?.map((step, idx) => {
+                            {order.timeline?.map((step, idx) => {
                                 const Icon = getStatusIcon(step.status);
-                                const isLast = idx === currentOrder.timeline.length - 1;
-                                const isCurrent = isLast && currentOrder.status !== 'Delivered';
+                                const isLast = idx === order.timeline.length - 1;
+                                const isCurrent = isLast && order.status !== 'Delivered';
 
                                 return (
                                     <div key={idx} className="relative flex gap-6 min-h-[90px] group">
@@ -232,7 +225,7 @@ const OrderTrackingPage = () => {
                                     </div>
                                 );
                             })}
-                            {currentOrder.status !== 'Delivered' && (
+                            {order.status !== 'Delivered' && (
                                 <div className="relative flex gap-6 min-h-[90px] group opacity-40">
                                     <div className="flex flex-col items-center">
                                         <div className="z-10 size-10 rounded-2xl flex items-center justify-center border-2 border-dashed border-gray-200 text-gray-300">
@@ -275,8 +268,8 @@ const OrderTrackingPage = () => {
                     <section className="p-8 space-y-8">
                         <p className="text-[10px] font-black uppercase tracking-[0.3em] text-gray-300">Inventory Units</p>
                         <div className="space-y-8">
-                            {currentOrder.orderItems?.map(item => (
-                                <div key={item._id} className="flex items-center gap-6 group">
+                            {order.orderItems?.map(item => (
+                                <div key={item.id || item._id} className="flex items-center gap-6 group">
                                     <div className="size-24 bg-gray-50 rounded-[28px] overflow-hidden border border-gray-100 p-4 flex-shrink-0 group-hover:shadow-lg transition-all duration-500">
                                         <img src={item.image} alt={item.name} className="w-full h-full object-contain group-hover:scale-125 transition-transform duration-700" />
                                     </div>
@@ -294,10 +287,10 @@ const OrderTrackingPage = () => {
                                 <div className="space-y-2">
                                     <p className="text-gray-300 text-[10px] font-black uppercase tracking-[0.3em]">Drop Point</p>
                                     <p className="text-gray-900 font-black text-sm uppercase tracking-widest italic leading-relaxed group-hover:text-primary transition-colors">
-                                        {currentOrder.shippingAddress ? (
+                                        {order.address ? (
                                             <>
-                                                {currentOrder.shippingAddress.label} - {currentOrder.shippingAddress.street}<br />
-                                                {currentOrder.shippingAddress.city}, {currentOrder.shippingAddress.state} {currentOrder.shippingAddress.zip}
+                                                {order.address}<br />
+                                                {order.city}, {order.state} {order.postalCode}
                                             </>
                                         ) : (
                                             "Protocol breach: Data unavailable."
@@ -310,7 +303,7 @@ const OrderTrackingPage = () => {
                     </section>
 
                     <div className="p-8 mt-auto flex flex-col gap-4 group">
-                        {currentOrder.status === 'Delivered' && (
+                        {order.status === 'Delivered' && (
                             <button
                                 onClick={() => setIsReturnModalOpen(true)}
                                 className="w-full py-6 bg-gray-50 border border-gray-100 rounded-[24px] text-gray-500 text-[11px] font-black uppercase tracking-[0.3em] hover:bg-gray-900 hover:text-white hover:border-gray-900 transition-all active:scale-[0.98] cursor-pointer shadow-sm group-hover:shadow-2xl transition-all duration-500"

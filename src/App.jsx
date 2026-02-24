@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import HomePage from './pages/HomePage';
 import AuthPage from './pages/AuthPage';
 import ProductListingPage from './pages/ProductListingPage';
@@ -30,6 +30,16 @@ import ProjectCalculatorPage from './pages/ProjectCalculatorPage';
 import HomeFooter from './components/home/HomeFooter';
 import { ScrollToTop } from './components/common/ScrollToTop';
 
+import AdminDashboard from './pages/admin/AdminDashboard';
+import AdminLayout from './components/admin/AdminLayout';
+import AdminProductList from './pages/admin/AdminProductList';
+import AdminOrderList from './pages/admin/AdminOrderList';
+import AdminUserList from './pages/admin/AdminUserList';
+import AdminProductForm from './pages/admin/AdminProductForm';
+import AdminOrderDetails from './pages/admin/AdminOrderDetails';
+import AdminCategoryList from './pages/admin/AdminCategoryList';
+import AdminBannerManager from './pages/admin/AdminBannerManager';
+
 import { LanguageProvider } from './context/LanguageContext';
 import { CartProvider } from './context/CartContext';
 import { UserProvider } from './context/UserContext';
@@ -37,11 +47,16 @@ import { ProductsProvider } from './context/ProductsContext';
 import PageTransitionWrapper from './components/common/PageTransitionWrapper';
 import ErrorBoundary from './components/common/ErrorBoundary';
 
+import ProtectedRoute from './components/common/ProtectedRoute';
+
 import BottomNav from './components/layout/BottomNav';
 import WhatsAppOrderButton from './components/common/WhatsAppOrderButton';
 import AccessibilityBanner from './components/common/AccessibilityBanner';
 
 function AppContent() {
+  const location = useLocation();
+  const isAdminPath = location.pathname.startsWith('/admin');
+
   return (
     <div className="min-h-screen bg-white">
       {/* ScrollToTop handled by PageTransitionWrapper */}
@@ -53,13 +68,25 @@ function AppContent() {
           <Route path="/" element={<HomePage />} />
           <Route path="/products" element={<ProductListingPage />} />
           <Route path="/products/:productId" element={<ProductDetailsPage />} />
-          <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/checkout" element={
+            <ProtectedRoute>
+              <CheckoutPage />
+            </ProtectedRoute>
+          } />
           <Route path="/order-confirmation" element={<OrderConfirmationPage />} />
           <Route path="/tracking-search" element={<OrderTrackingSearchPage />} />
           <Route path="/order-tracking" element={<OrderTrackingPage />} />
           <Route path="/order-tracking/:orderId" element={<OrderTrackingPage />} />
-          <Route path="/profile" element={<UserProfilePage />} />
-          <Route path="/addresses" element={<AddressPage />} />
+          <Route path="/profile" element={
+            <ProtectedRoute>
+              <UserProfilePage />
+            </ProtectedRoute>
+          } />
+          <Route path="/addresses" element={
+            <ProtectedRoute>
+              <AddressPage />
+            </ProtectedRoute>
+          } />
           <Route path="/wishlist" element={<WishlistPage />} />
           <Route path="/deals" element={<DealsPage />} />
           <Route path="/calculator" element={<ProjectCalculatorPage />} />
@@ -82,14 +109,38 @@ function AppContent() {
           <Route path="/email-sent" element={<AuthPage page="email-sent" />} />
           <Route path="/create-password" element={<AuthPage page="create-password" />} />
           <Route path="/reset-success" element={<AuthPage page="reset-success" />} />
+
+
+          {/* Admin Routes */}
+          <Route path="/admin/*" element={
+            <ProtectedRoute adminOnly={true}>
+              <AdminLayout>
+                <Routes>
+                  <Route index element={<AdminDashboard />} />
+                  <Route path="products" element={<AdminProductList />} />
+                  <Route path="products/new" element={<AdminProductForm />} />
+                  <Route path="products/edit/:id" element={<AdminProductForm />} />
+                  <Route path="orders" element={<AdminOrderList />} />
+                  <Route path="orders/:id" element={<AdminOrderDetails />} />
+                  <Route path="users" element={<AdminUserList />} />
+                  <Route path="categories" element={<AdminCategoryList />} />
+                  <Route path="banners" element={<AdminBannerManager />} />
+                </Routes>
+              </AdminLayout>
+            </ProtectedRoute>
+          } />
         </Routes>
       </PageTransitionWrapper>
 
-      <BottomNav />
-      <WhatsAppOrderButton />
-      <CartDrawer />
-      <HomeFooter footerContent={cmsContent.footer} />
-      <ChatWidget />
+      {!isAdminPath && (
+        <>
+          <BottomNav />
+          <WhatsAppOrderButton />
+          <CartDrawer />
+          <HomeFooter footerContent={cmsContent.footer} />
+          <ChatWidget />
+        </>
+      )}
     </div>
   );
 }

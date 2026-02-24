@@ -13,17 +13,25 @@ import { useUser } from '../context/UserContext';
 import { useLanguage } from '../context/LanguageContext';
 
 const UserProfilePage = () => {
-    const { user, logout, orders, updateUser } = useUser();
-    const { t } = useLanguage(); // Kept for future i18n support
+    const { user, logout, orders, updateUser, uploadAvatar } = useUser();
+    const { t } = useLanguage();
     const [activeTab, setActiveTab] = useState('profile');
+    const [uploading, setUploading] = useState(false);
     const navigate = useNavigate();
+    const fileInputRef = React.useRef(null);
 
-    // Safe access to orders
+    // Derived Data (Safe Scope)
     const safeOrders = orders || [];
     const recentOrders = safeOrders.slice(0, 3);
+    const menuItems = [
+        { id: 'profile', label: 'My Profile', icon: User, color: 'text-blue-500' },
+        { id: 'orders', label: 'My Orders', icon: Package, color: 'text-orange-500' },
+        { id: 'addresses', label: 'Addresses', icon: MapPin, path: '/addresses', color: 'text-red-500' },
+        { id: 'payments', label: 'Payment Methods', icon: CreditCard, color: 'text-emerald-500' },
+        { id: 'wishlist', label: 'My Wishlist', icon: Heart, path: '/wishlist', color: 'text-pink-500' },
+    ];
 
     useEffect(() => {
-        // Safe window scroll
         if (typeof window !== 'undefined') {
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -35,33 +43,71 @@ const UserProfilePage = () => {
 
     if (!user) return null;
 
-    const menuItems = [
-        { id: 'profile', label: 'My Profile', icon: User, color: 'text-blue-500' },
-        { id: 'orders', label: 'My Orders', icon: Package, color: 'text-orange-500' },
-        { id: 'addresses', label: 'Addresses', icon: MapPin, path: '/addresses', color: 'text-red-500' },
-        { id: 'payments', label: 'Payment Methods', icon: CreditCard, color: 'text-emerald-500' },
-        { id: 'wishlist', label: 'My Wishlist', icon: Heart, path: '/wishlist', color: 'text-pink-500' },
-    ];
+    const handleAvatarClick = () => {
+        fileInputRef.current?.click();
+    };
+
+    const handleFileChange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        if (!file.type.startsWith('image/')) {
+            showAlert({ title: 'Error', text: 'Please select an image file', icon: 'error' });
+            return;
+        }
+
+        setUploading(true);
+        try {
+            await uploadAvatar(file);
+            showAlert({ title: 'Success', text: 'Avatar updated!', icon: 'success', timer: 1500 });
+        } catch (error) {
+            showAlert({ title: 'Error', text: error.message, icon: 'error' });
+        } finally {
+            setUploading(false);
+        }
+    };
 
     const handleEditProfile = () => {
         showAlert({
-            title: 'Edit Profile',
+            title: 'Update Profile',
             html: `
-                <div class="space-y-4">
-                    <input id="swal-name" class="swal2-input !mt-0" placeholder="Full Name" value="${user?.name || ''}">
-                    <input id="swal-email" class="swal2-input" placeholder="Email" value="${user?.email || ''}">
-                    <input id="swal-phone" class="swal2-input" placeholder="Phone" value="${user?.phone || ''}">
+                <div class="space-y-4 text-left">
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">Full Name</label>
+                        <input id="swal-name" class="swal2-input !mt-0 !w-full !rounded-xl !border-2 !border-gray-100 focus:!border-primary transition-all font-bold" placeholder="Full Name" value="${user?.name || ''}">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">Email Address</label>
+                        <input id="swal-email" class="swal2-input !mt-0 !w-full !rounded-xl !border-2 !border-gray-100 focus:!border-primary transition-all font-bold" placeholder="Email" value="${user?.email || ''}">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">Phone Number</label>
+                        <input id="swal-phone" class="swal2-input !mt-0 !w-full !rounded-xl !border-2 !border-gray-100 focus:!border-primary transition-all font-bold" placeholder="Phone" value="${user?.phone || ''}">
+                    </div>
                 </div>
             `,
             focusConfirm: false,
             showCancelButton: true,
             confirmButtonText: 'Save Changes',
+            customClass: {
+                popup: 'rounded-[32px] border-none shadow-2xl',
+                confirmButton: 'bg-primary rounded-xl px-8 py-3 font-black uppercase tracking-widest text-xs',
+                cancelButton: 'bg-gray-100 rounded-xl px-8 py-3 font-black uppercase tracking-widest text-xs text-gray-500'
+            },
             preConfirm: () => {
-                const name = document.getElementById('swal-name')?.value;
-                const email = document.getElementById('swal-email')?.value;
-                const phone = document.getElementById('swal-phone')?.value;
-                if (!name || !email) {
-                    showAlert.showValidationMessage('Name and Email are required');
+                const name = document.getElementById('swal-name')?.value.trim();
+                const email = document.getElementById('swal-email')?.value.trim();
+                const phone = document.getElementById('swal-phone')?.value.trim();
+
+                // Professional Validation
+                const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,4}$/;
+
+                if (!name || name.length < 3) {
+                    showAlert.showValidationMessage('Name must be at least 3 characters');
+                    return false;
+                }
+                if (!email || !emailRegex.test(email)) {
+                    showAlert.showValidationMessage('Please enter a valid email address');
                     return false;
                 }
                 return { name, email, phone };
@@ -70,10 +116,9 @@ const UserProfilePage = () => {
             if (result.isConfirmed) {
                 try {
                     await updateUser(result.value);
-                    showAlert({ title: 'Success', text: 'Profile updated successfully!', icon: 'success' });
+                    showAlert({ title: 'Success', text: 'Profile updated successfully!', icon: 'success', timer: 1500 });
                 } catch (error) {
-                    console.error("Update User Error:", error);
-                    showAlert({ title: 'Error', text: 'Failed to update profile. Please try again.', icon: 'error' });
+                    showAlert({ title: 'Error', text: error.message || 'Update failed', icon: 'error' });
                 }
             }
         });
@@ -123,13 +168,20 @@ const UserProfilePage = () => {
                     <aside className="w-full lg:w-[320px] flex-shrink-0 animate-in fade-in slide-in-from-left-4 duration-700">
                         <div className="bg-white rounded-[40px] p-8 border border-gray-100 shadow-premium sticky top-28">
                             <div className="flex flex-col items-center gap-6 py-6 border-b border-gray-100">
-                                <div className="relative group cursor-pointer">
+                                <input
+                                    type="file"
+                                    ref={fileInputRef}
+                                    className="hidden"
+                                    accept="image/*"
+                                    onChange={handleFileChange}
+                                />
+                                <div className="relative group cursor-pointer" onClick={handleAvatarClick}>
                                     <div
-                                        className="size-28 rounded-full bg-cover bg-center border-4 border-white shadow-xl group-hover:scale-105 transition-transform duration-500 bg-gray-100"
-                                        style={{ backgroundImage: `url(${user?.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=Felix'})` }}
+                                        className={`size-28 rounded-full bg-cover bg-center border-4 border-white shadow-xl group-hover:scale-105 transition-transform duration-500 bg-gray-100 ${uploading ? 'opacity-50 grayscale' : ''}`}
+                                        style={{ backgroundImage: `url(${user?.avatar ? (user.avatar.startsWith('http') ? user.avatar : `http://localhost:5000${user.avatar}`) : 'https://api.dicebear.com/7.x/avataaars/svg?seed=Felix'})` }}
                                     />
                                     <div className="absolute bottom-1 right-1 p-2.5 bg-primary text-white rounded-full border-4 border-white shadow-lg">
-                                        <Camera size={14} />
+                                        <Camera size={14} className={uploading ? 'animate-pulse' : ''} />
                                     </div>
                                 </div>
                                 <div className="text-center space-y-1">

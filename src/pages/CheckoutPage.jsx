@@ -42,31 +42,39 @@ const CheckoutPage = () => {
     const total = subtotal + tax + shipping - discountAmount;
 
     const [isProcessing, setIsProcessing] = useState(false);
+    const [isOrderPlacing, setIsOrderPlacing] = useState(false); // Added state
+    const [orderSuccess, setOrderSuccess] = useState(null); // Added state
 
-    const handlePlaceOrder = async (e) => {
-        if (e && e.preventDefault) e.preventDefault();
+    const handlePlaceOrder = async () => {
+        if (!selectedAddress) {
+            showAlert({ title: "Address Required", text: "Please select or add a shipping address.", icon: "error" });
+            return;
+        }
 
         if (cart.length === 0) {
             showAlert({ title: t('cart', 'empty'), text: t('cart', 'emptyText'), icon: "warning" });
             return;
         }
 
-        setIsProcessing(true);
-
+        setIsOrderPlacing(true);
         try {
-            await placeOrder(cart, total, selectedAddress);
+            // In a real app, you'd process payment here
+            const newOrder = await placeOrder(cart, total, selectedAddress); // Changed finalTotal to total
+
+            setIsOrderPlacing(false);
+            setOrderSuccess(newOrder); // Pass the new order object
             clearCart();
+
             showAlert({
-                title: t('checkout', 'step3') + '!',
-                text: t('checkout', 'agree'),
-                icon: 'success'
+                title: "Order Processed!",
+                text: `Your premium order #${newOrder.id || newOrder._id} has been initiated for fulfillment.`,
+                icon: "success"
             }).then(() => {
-                navigate('/order-confirmation');
+                navigate('/order-confirmation'); // Kept navigation
             });
         } catch (error) {
-            showAlert({ title: t('errors', 'systemError'), text: error.message, icon: 'error' });
-        } finally {
-            setIsProcessing(false);
+            setIsOrderPlacing(false);
+            showAlert({ title: "Order Failed", text: error.message || "Could not process your order.", icon: "error" });
         }
     };
 

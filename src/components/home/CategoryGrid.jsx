@@ -36,9 +36,17 @@ const categories = [
 
 const CategoryGrid = () => {
     const scrollRef = useRef(null);
-    const { handleCategoryFilter } = useProducts();
+    const { categories: backendCategories, handleCategoryFilter } = useProducts();
     const navigate = useNavigate();
     const { t } = useLanguage();
+
+    // Only show categories that exist in the backend OR show all if backend is charging
+    const displayCategories = React.useMemo(() => {
+        if (!backendCategories || backendCategories.length === 0) return categories;
+
+        const backendNames = backendCategories.map(c => c.name);
+        return categories.filter(c => backendNames.includes(c.name));
+    }, [backendCategories]);
 
     const handleCategoryClick = (categoryName) => {
         handleCategoryFilter(categoryName);
@@ -70,7 +78,7 @@ const CategoryGrid = () => {
                 </div>
 
                 <div ref={scrollRef} className="flex gap-4 overflow-x-auto pb-6 scrollbar-hide scroll-smooth">
-                    {categories.map((cat) => (
+                    {displayCategories.map((cat) => (
                         <div
                             key={cat.id}
                             onClick={() => handleCategoryClick(cat.name)}

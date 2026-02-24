@@ -351,7 +351,11 @@ const HomeNavbar = () => {
                                 className="hidden md:flex size-11 items-center justify-center overflow-hidden rounded-2xl border-2 border-transparent hover:border-primary/20 bg-gray-50 hover:bg-white transition-all active:scale-95 shadow-sm"
                             >
                                 {user ? (
-                                    <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
+                                    <img
+                                        src={user.avatar ? (user.avatar.startsWith('http') ? user.avatar : `http://localhost:5000${user.avatar}`) : `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.name}`}
+                                        alt={user.name}
+                                        className="w-full h-full object-cover"
+                                    />
                                 ) : (
                                     <User size={20} className="text-gray-900" />
                                 )}

@@ -43,11 +43,20 @@ const homeCategories = [
 ];
 
 const HomePage = () => {
+    const { products: backendProducts, categories: backendCategories, loading } = useProducts();
+
     // Group products by category - Max 6 products for efficiency
     const productsByCategory = useMemo(() => {
         const grouped = {};
+        if (!allProducts) return grouped;
+
+        // Use backend categories to decide which ones to show on homepage
+        const categoriesToShow = backendCategories.length > 0
+            ? backendCategories.map(c => c.name).slice(0, 8)
+            : homeCategories;
+
         allProducts.forEach(p => {
-            if (homeCategories.includes(p.category)) {
+            if (categoriesToShow.includes(p.category)) {
                 if (!grouped[p.category]) grouped[p.category] = [];
                 if (grouped[p.category].length < 6) {
                     grouped[p.category].push(p);
@@ -55,7 +64,7 @@ const HomePage = () => {
             }
         });
         return grouped;
-    }, []);
+    }, [allProducts, backendCategories]);
 
     useEffect(() => {
         window.scrollTo({ top: 0, behavior: 'instant' });
@@ -67,7 +76,7 @@ const HomePage = () => {
             <main className="flex-1 w-full max-w-[1440px] mx-auto">
                 <HomeHero content={cmsContent.hero} />
                 <OffersCarousel />
-                <FlashSalesSection products={allProducts.filter(p => p.salePrice || (p.price < 500))} />
+                <FlashSalesSection products={(backendProducts.length > 0 ? backendProducts : allProducts).filter(p => p.salePrice || (p.price < 500))} />
                 <CategoryGrid />
 
                 <div className="space-y-4">

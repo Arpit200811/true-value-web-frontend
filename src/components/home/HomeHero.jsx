@@ -7,11 +7,13 @@ import { useLanguage } from '../../context/LanguageContext';
 
 const HomeHero = ({ content }) => {
     const navigate = useNavigate();
-    const { handleSearch } = useProducts();
+    const { handleSearch, banners } = useProducts();
     const { t } = useLanguage();
 
-    // Fallback to avoid crash if content not loaded yet
-    if (!content) return null;
+    // Use dynamic banner if available, otherwise fallback to prop content
+    const heroBanner = banners?.find(b => b.type === 'hero' && b.isActive) || content;
+
+    if (!heroBanner && !content) return null;
 
     const onSearchSubmit = (query) => {
         handleSearch(query);
@@ -26,11 +28,19 @@ const HomeHero = ({ content }) => {
                     <div className="flex-1 text-center md:text-left space-y-6 max-w-2xl">
                         <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-700">
                             <h1 className="text-4xl md:text-6xl font-black tracking-tight text-gray-900 leading-[0.95]">
-                                <span className="text-[#5EC401]">{t('hero', 'fresh')}</span>{t('hero', 'groceries')} <br />
-                                {t('hero', 'deliveredFast')}
+                                {heroBanner.title ? (
+                                    <>
+                                        <span className="text-[#5EC401]">{heroBanner.title.split(' ')[0]}</span> {heroBanner.title.split(' ').slice(1).join(' ')}
+                                    </>
+                                ) : (
+                                    <>
+                                        <span className="text-[#5EC401]">{t('hero', 'fresh')}</span>{t('hero', 'groceries')} <br />
+                                        {t('hero', 'deliveredFast')}
+                                    </>
+                                )}
                             </h1>
                             <p className="text-base md:text-lg text-gray-500 font-medium leading-relaxed md:max-w-md mx-auto md:mx-0">
-                                {t('hero', 'subtitle')}
+                                {heroBanner.subtitle || t('hero', 'subtitle')}
                             </p>
 
                             <div className="pt-2 md:pt-4">
@@ -56,8 +66,8 @@ const HomeHero = ({ content }) => {
                             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[110%] h-[110%] bg-white/40 blur-[80px] rounded-full pointer-events-none" />
 
                             <img
-                                src="https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=2574&auto=format&fit=crop"
-                                alt="Fresh Groceries"
+                                src={heroBanner.image || "https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=2574&auto=format&fit=crop"}
+                                alt={heroBanner.title || "Fresh Groceries"}
                                 className="w-[90%] h-[90%] object-contain drop-shadow-xl hover:scale-105 transition-transform duration-700"
                                 loading="eager"
                                 decoding="async"

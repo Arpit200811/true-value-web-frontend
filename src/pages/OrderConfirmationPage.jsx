@@ -38,11 +38,13 @@ const OrderConfirmationPage = () => {
         );
     }
 
-    const { id, items, total } = order;
+    const id = order.id || order._id || 'TV-PENDING';
+    const items = order.items || order.orderItems || [];
+    const total = order.total || order.totalPrice || 0;
 
     // Calculate derived values if missing
-    const subtotal = order.subtotal || items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-    const tax = order.tax || (total - subtotal);
+    const subtotal = order.subtotal || (items.length > 0 ? items.reduce((sum, item) => sum + (item.price * item.quantity), 0) : 0);
+    const tax = order.tax || order.taxPrice || (total - subtotal);
 
     return (
         <div className="min-h-screen bg-white font-display flex flex-col transition-colors duration-500 selection:bg-primary/20">

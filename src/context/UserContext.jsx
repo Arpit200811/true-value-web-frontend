@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import showAlert from '../utils/swal';
+import api from '../utils/api';
 
 const UserContext = createContext();
 
@@ -8,116 +9,222 @@ export const useUser = () => {
 };
 
 export const UserProvider = ({ children }) => {
-    // --- User Profile State ---
-    const [user, setUser] = useState(() => {
-        const savedUser = localStorage.getItem('truevalue_user');
-        return savedUser ? JSON.parse(savedUser) : null;
-    });
+    // --- Auth State ---
+    const [user, setUser] = useState(null);
+    const [token, setToken] = useState(localStorage.getItem('truevalue_token'));
+    const [loading, setLoading] = useState(true);
 
     // --- Addresses State ---
-    const [addresses, setAddresses] = useState(() => {
-        const saved = localStorage.getItem('truevalue_addresses');
-        return saved ? JSON.parse(saved) : [
-            {
-                id: 1, type: "Home", name: "John Doe", street: "123 Main Street",
-                city: "Springfield", state: "IL", zip: "62701", phone: "+1 (555) 123-4567", isDefault: true
-            },
-            {
-                id: 2, type: "Work", name: "John Doe", street: "456 Office Blvd, Suite 200",
-                city: "Chicago", state: "IL", zip: "60601", phone: "+1 (555) 987-6543", isDefault: false
-            }
-        ];
-    });
+    const [addresses, setAddresses] = useState([]);
 
     // --- Orders State ---
-    const [orders, setOrders] = useState(() => {
-        const saved = localStorage.getItem('truevalue_orders');
-        return saved ? JSON.parse(saved) : [
-            {
-                id: "TV-92841", status: "Shipped", date: "May 12, 2024", total: 142.50,
-                items: [{ name: "Cordless Drill", quantity: 1, price: 89.99 }, { name: "Screwdriver Set", quantity: 2, price: 26.25 }],
-                shippingAddress: null
-            }
-        ];
-    });
+    const [orders, setOrders] = useState([]);
 
     // --- Wishlist State ---
-    const [wishlist, setWishlist] = useState(() => {
-        const saved = localStorage.getItem('truevalue_wishlist');
-        return saved ? JSON.parse(saved) : [];
-    });
+    const [wishlist, setWishlist] = useState([]);
+
+    // --- Fetch initial data if token exists ---
+    useEffect(() => {
+        const loadProfile = async () => {
+            if (token) {
+                try {
+                    const response = await api('/auth/profile', { token });
+                    const profileData = response.data || response;
+                    if (profileData.success) {
+                        setUser(profileData);
+                    } else {
+                        // If profileData.success is false or undefined, still set user if data exists
+                        setUser(profileData);
+                    }
+                    setAddresses(profileData.addresses || []);
+
+                    // For now, load local orders/wishlist until backend is fully connected for them
+                    const savedOrders = localStorage.getItem('truevalue_orders');
+                    if (savedOrders) setOrders(JSON.parse(savedOrders));
+                    const savedWishlist = localStorage.getItem('truevalue_wishlist');
+                    if (savedWishlist) setWishlist(JSON.parse(savedWishlist));
+                } catch (error) {
+                    console.error('Failed to load profile:', error);
+                    logout();
+                } finally {
+                    setLoading(false);
+                }
+            } else {
+                setLoading(false); // Ensure loading is set to false even if no token
+            }
+        };
+        loadProfile();
+    }, [token]);
 
     // --- Persistence Effects ---
-    useEffect(() => { localStorage.setItem('truevalue_user', JSON.stringify(user)); }, [user]);
-    useEffect(() => { localStorage.setItem('truevalue_addresses', JSON.stringify(addresses)); }, [addresses]);
+    useEffect(() => {
+        if (token) {
+            localStorage.setItem('truevalue_token', token);
+        } else {
+            localStorage.removeItem('truevalue_token');
+        }
+    }, [token]);
+
+    useEffect(() => { if (user) localStorage.setItem('truevalue_user', JSON.stringify(user)); else localStorage.removeItem('truevalue_user'); }, [user]);
     useEffect(() => { localStorage.setItem('truevalue_orders', JSON.stringify(orders)); }, [orders]);
     useEffect(() => { localStorage.setItem('truevalue_wishlist', JSON.stringify(wishlist)); }, [wishlist]);
 
-    // --- Simulation Effect for Order Status ---
-    useEffect(() => {
-        const interval = setInterval(() => {
-            setOrders(currentOrders => {
-                const updatedOrders = currentOrders.map(order => {
-                    if (order.status === 'Delivered') return order;
-                    if (order.status === 'Processing' && Math.random() > 0.7) return { ...order, status: 'Packed' };
-                    if (order.status === 'Packed' && Math.random() > 0.7) return { ...order, status: 'Shipped' };
-                    if (order.status === 'Shipped' && Math.random() > 0.8) return { ...order, status: 'Out for Delivery' };
-                    if (order.status === 'Out for Delivery' && Math.random() > 0.8) return { ...order, status: 'Delivered' };
-                    return order;
-                });
-                return JSON.stringify(updatedOrders) !== JSON.stringify(currentOrders) ? updatedOrders : currentOrders;
-            });
-        }, 5000);
-        return () => clearInterval(interval);
-    }, []);
-
     // --- User Actions ---
-    const login = (userData) => {
-        const fullProfile = {
-            id: `U-${Math.floor(Math.random() * 10000)}`,
-            name: userData.fullName || userData.email.split('@')[0],
-            email: userData.email,
-            avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-1.2.1&auto=format&fit=facearea&facepad=2&w=256&h=256&q=80",
-            level: "Silver Member",
-            memberSince: new Date().getFullYear().toString(),
-            phone: userData.phone || "",
-            ...userData
-        };
-        setUser(fullProfile);
+    const login = async (credentials) => {
+        try {
+            const data = await api('/auth/login', {
+                method: 'POST',
+                body: JSON.stringify(credentials),
+            });
+            setToken(data.token);
+            setUser({
+                id: data.id || data._id,
+                name: data.name,
+                email: data.email,
+                avatar: data.avatar,
+                role: data.role || 'user'
+            });
+            return data;
+        } catch (error) {
+            throw error;
+        }
+    };
+
+    const registerUser = async (userData) => {
+        try {
+            const data = await api('/auth/register', {
+                method: 'POST',
+                body: JSON.stringify(userData),
+            });
+            setToken(data.token);
+            setUser({
+                id: data.id || data._id,
+                name: data.name,
+                email: data.email,
+                avatar: data.avatar,
+                role: data.role || 'user'
+            });
+            return data;
+        } catch (error) {
+            throw error;
+        }
     };
 
     const logout = () => {
         setUser(null);
+        setToken(null);
+        setAddresses([]);
+        setOrders([]);
+        setWishlist([]);
+        localStorage.removeItem('truevalue_token');
         localStorage.removeItem('truevalue_user');
     };
 
-    const updateUser = (data) => setUser({ ...user, ...data });
+    const updateUser = async (data) => {
+        try {
+            const response = await api('/auth/profile', {
+                method: 'PUT',
+                body: JSON.stringify(data),
+                token
+            });
+            const updatedUser = response.data || response;
+            setUser(prev => ({ ...prev, ...updatedUser }));
+            return updatedUser;
+        } catch (error) {
+            console.error("Update fail:", error);
+            throw error;
+        }
+    };
+
+    const uploadAvatar = async (file) => {
+        try {
+            const formData = new FormData();
+            formData.append('image', file);
+
+            // Using raw fetch because our api helper doesn't support FormData yet
+            const response = await fetch('http://localhost:5000/api/upload/single', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token || localStorage.getItem('truevalue_token')}`
+                },
+                body: formData
+            });
+
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'Upload failed');
+
+            // Update profile with new avatar URL
+            return await updateUser({ avatar: data.data.url });
+        } catch (error) {
+            console.error("Avatar upload fail:", error);
+            throw error;
+        }
+    };
 
     // --- Address Actions ---
-    const addAddress = (newAddress) => {
-        const addressWithId = {
-            ...newAddress,
-            id: addresses.length > 0 ? Math.max(...addresses.map(a => a.id)) + 1 : 1,
-            isDefault: addresses.length === 0
-        };
-        setAddresses([...addresses, addressWithId]);
+    const addAddress = async (newAddress) => {
+        const updatedAddresses = [...addresses, { ...newAddress, id: Date.now(), isDefault: addresses.length === 0 }];
+        try {
+            const response = await api('/auth/addresses', {
+                method: 'PUT',
+                body: JSON.stringify({ addresses: updatedAddresses }),
+                token
+            });
+            const updatedProfile = response.data || response;
+            setAddresses(updatedProfile.addresses || []);
+        } catch (error) {
+            showAlert({ title: "Error", text: error.message, icon: "error" });
+        }
     };
 
-    const updateAddress = (updatedAddress) => {
-        setAddresses(addresses.map(addr => addr.id === updatedAddress.id ? updatedAddress : addr));
+    const updateAddress = async (updatedAddress) => {
+        const updatedAddresses = addresses.map(addr => addr.id === updatedAddress.id ? updatedAddress : addr);
+        try {
+            const response = await api('/auth/addresses', {
+                method: 'PUT',
+                body: JSON.stringify({ addresses: updatedAddresses }),
+                token
+            });
+            const updatedProfile = response.data || response;
+            setAddresses(updatedProfile.addresses || []);
+        } catch (error) {
+            showAlert({ title: "Error", text: error.message, icon: "error" });
+        }
     };
 
-    const deleteAddress = (addressId) => {
+    const deleteAddress = async (addressId) => {
         const addressToDelete = addresses.find(addr => addr.id === addressId);
         if (addressToDelete?.isDefault && addresses.length > 1) {
             showAlert({ title: "Cannot Delete", text: "Please set another address as default before deleting this one.", icon: "warning" });
             return;
         }
-        setAddresses(addresses.filter(addr => addr.id !== addressId));
+        const updatedAddresses = addresses.filter(addr => addr.id !== addressId);
+        try {
+            const response = await api('/auth/addresses', {
+                method: 'PUT',
+                body: JSON.stringify({ addresses: updatedAddresses }),
+                token
+            });
+            const updatedProfile = response.data || response;
+            setAddresses(updatedProfile.addresses || []);
+        } catch (error) {
+            showAlert({ title: "Error", text: error.message, icon: "error" });
+        }
     };
 
-    const setDefaultAddress = (addressId) => {
-        setAddresses(addresses.map(addr => ({ ...addr, isDefault: addr.id === addressId })));
+    const setDefaultAddress = async (addressId) => {
+        const updatedAddresses = addresses.map(addr => ({ ...addr, isDefault: addr.id === addressId }));
+        try {
+            const response = await api('/auth/addresses', {
+                method: 'PUT',
+                body: JSON.stringify({ addresses: updatedAddresses }),
+                token
+            });
+            const updatedProfile = response.data || response;
+            setAddresses(updatedProfile.addresses || []);
+        } catch (error) {
+            showAlert({ title: "Error", text: error.message, icon: "error" });
+        }
     };
 
     // --- Wishlist Actions ---
@@ -133,30 +240,68 @@ export const UserProvider = ({ children }) => {
     };
 
     // --- Order Actions ---
-    const placeOrder = (cartItems, total, shippingAddress) => {
+    const placeOrderAction = async (cartItems, total, shippingAddress) => {
         if (!user) throw new Error("User must be logged in to place an order.");
 
-        const newOrder = {
-            id: `TV-${Math.floor(10000 + Math.random() * 90000)}`,
-            status: "Processing",
-            date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
-            total: total,
-            items: cartItems.map(item => ({
-                name: item.name, quantity: item.quantity, price: item.price, images: item.images, img: item.img
-            })),
-            shippingAddress: shippingAddress || { street: "Digital Delivery", city: "Online", state: "NA", zip: "00000" }
+        const orderData = {
+            orderItems: cartItems.map(item => {
+                let imageUrl = item.img || '';
+                if (item.images && item.images.length > 0) {
+                    const firstImg = item.images[0];
+                    imageUrl = typeof firstImg === 'string' ? firstImg : (firstImg.url || firstImg);
+                }
+
+                return {
+                    product: item.id || item._id,
+                    name: item.name,
+                    qty: item.quantity,
+                    image: imageUrl,
+                    price: item.price
+                };
+            }),
+            shippingAddress: {
+                address: shippingAddress.street,
+                city: shippingAddress.city,
+                postalCode: shippingAddress.zip,
+                state: shippingAddress.state,
+                country: shippingAddress.country || 'India'
+            },
+            paymentMethod: 'card', // Default for now
+            totalPrice: total,
+            shippingPrice: total > 500 ? 0 : 50,
+            taxPrice: total * 0.18
         };
-        setOrders([newOrder, ...orders]);
-        return newOrder;
+
+        try {
+            const response = await api('/orders', {
+                method: 'POST',
+                body: JSON.stringify(orderData),
+                token
+            });
+            const newOrder = response.data || response;
+
+            // Normalize for frontend
+            const normalizedOrder = {
+                ...newOrder,
+                id: newOrder._id || newOrder.id,
+                items: newOrder.orderItems || [],
+                total: newOrder.totalPrice || total
+            };
+
+            setOrders(prev => [normalizedOrder, ...prev]);
+            return normalizedOrder;
+        } catch (error) {
+            throw error;
+        }
     };
 
     const isAuthenticated = !!user;
 
     return (
         <UserContext.Provider value={{
-            user, login, logout, updateUser, isAuthenticated,
+            user, loading, login, logout, registerUser, updateUser, isAuthenticated,
             addresses, addAddress, updateAddress, deleteAddress, setDefaultAddress,
-            orders, placeOrder,
+            orders, placeOrder: placeOrderAction,
             wishlist, toggleWishlist
         }}>
             {children}

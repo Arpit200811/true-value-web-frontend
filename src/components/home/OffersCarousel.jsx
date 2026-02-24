@@ -3,15 +3,27 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Tag, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
+import { useProducts } from '../../context/ProductsContext';
 
 const OffersCarousel = () => {
     const navigate = useNavigate();
     const { t } = useLanguage();
+    const { banners } = useProducts();
     const [currentIndex, setCurrentIndex] = useState(0);
 
     const localizedSlides = t('offers', 'slides') || [];
 
-    const offers = [
+    // Filter dynamic offer banners
+    const dynamicBanners = banners?.filter(b => b.type === 'offer' && b.isActive) || [];
+
+    const offers = dynamicBanners.length > 0 ? dynamicBanners.map(b => ({
+        id: b._id,
+        title: b.title,
+        subtitle: b.subtitle,
+        description: b.description || "",
+        image: b.image,
+        link: b.link || '/deals'
+    })) : [
         {
             id: 1,
             title: localizedSlides[0]?.title || "Summer Fresh Sale",
@@ -39,6 +51,7 @@ const OffersCarousel = () => {
     ];
 
     useEffect(() => {
+        if (offers.length === 0) return;
         const timer = setInterval(() => {
             setCurrentIndex((prev) => (prev + 1) % offers.length);
         }, 6000);
@@ -47,6 +60,8 @@ const OffersCarousel = () => {
 
     const nextSlide = () => setCurrentIndex((prev) => (prev + 1) % offers.length);
     const prevSlide = () => setCurrentIndex((prev) => (prev - 1 + offers.length) % offers.length);
+
+    if (offers.length === 0) return null;
 
     return (
         <section className="mx-auto max-w-[1440px] px-4 md:px-6 py-6 font-display">
@@ -90,7 +105,7 @@ const OffersCarousel = () => {
                                     {offers[currentIndex].description}
                                 </p>
                                 <button
-                                    onClick={() => navigate('/deals')}
+                                    onClick={() => navigate(offers[currentIndex].link || '/deals')}
                                     className="mt-2 bg-white text-gray-900 font-bold px-8 py-3.5 rounded-2xl flex items-center gap-2 hover:bg-[#5EC401] hover:text-white transition-all duration-300 shadow-xl w-fit group/btn text-sm"
                                 >
                                     {t('offers', 'grabLabel')} <ArrowRight size={18} className="group-hover/btn:translate-x-1 transition-transform" />

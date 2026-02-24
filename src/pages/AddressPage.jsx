@@ -147,7 +147,6 @@ const AddressPage = () => {
                     };
                 }
             },
-            columnClass: 'swal2-wide',
             showCancelButton: true,
             confirmButtonText: isEdit ? 'Save Changes' : 'Confirm Location',
             cancelButtonText: 'Abort',
@@ -280,7 +279,7 @@ const AddressPage = () => {
 
                     {/* Dynamic Address Cards */}
                     <AnimatePresence>
-                        {addresses.map((addr, idx) => (
+                        {addresses?.map((addr, idx) => (
                             <motion.div
                                 layout
                                 key={addr.id}

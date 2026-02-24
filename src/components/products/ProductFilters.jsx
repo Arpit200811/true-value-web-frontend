@@ -1,25 +1,21 @@
-
 import React from 'react';
-import { Tag, CircleDollarSign, Star, BatteryCharging, Pizza, Leaf, Clock } from 'lucide-react';
+import { Tag, CircleDollarSign, Star, Clock, LayoutGrid } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useProducts } from '../../context/ProductsContext';
 
-const ProductFilters = ({ filters, onFilterChange, onReset, products }) => {
+const ProductFilters = ({ filters, onFilterChange, onReset }) => {
     const { t } = useLanguage();
+    const { categories, handleCategoryFilter, activeCategory, products } = useProducts();
 
-    // Extract unique available options dynamically
-    const availableBrands = [...new Set(products.map(p => p.brand))].sort();
+    // Extract unique available brands from current products
+    const availableBrands = [...new Set(products.map(p => p.brand || 'True Value'))].sort();
 
-    // Dynamic Dietary Options
-    const availableDietary = [...new Set(products.flatMap(p => p.dietary || []))].sort();
-
-    // Dynamic Delivery Options (Show only if at least one product has it)
-    const allDeliveryTimes = new Set(products.map(p => p.deliveryTime));
     const availableDelivery = [
         { key: 'Same Day', label: t('delivery', 'sameDay') },
         { key: 'Next Day', label: t('delivery', 'nextDay') },
         { key: '2-3 Days', label: t('delivery', 'days23') },
         { key: '3-5 Days', label: t('delivery', 'days35') }
-    ].filter(opt => allDeliveryTimes.has(opt.key));
+    ];
 
     const toggleFilter = (key, value) => {
         const current = filters[key];
@@ -32,7 +28,7 @@ const ProductFilters = ({ filters, onFilterChange, onReset, products }) => {
     return (
         <div className="flex flex-col gap-8 bg-white p-6 lg:p-8 rounded-[32px] border border-gray-100 shadow-lg lg:h-[calc(100vh-160px)] overflow-y-auto custom-scrollbar">
             <div className="flex items-center justify-between pb-4 border-b border-gray-100">
-                <h3 className="text-gray-900 text-lg font-black tracking-tight">{t('filters', 'title')}</h3>
+                <h3 className="text-gray-900 text-lg font-black tracking-tight uppercase italic">{t('filters', 'title')}</h3>
                 <button
                     onClick={onReset}
                     className="text-[10px] font-black text-primary uppercase tracking-[0.2em] hover:text-primary-hover transition-colors cursor-pointer"
@@ -42,6 +38,28 @@ const ProductFilters = ({ filters, onFilterChange, onReset, products }) => {
             </div>
 
             <div className="flex flex-col gap-10 pb-6">
+                {/* Dynamic Categories */}
+                <div className="space-y-4">
+                    <div className="flex items-center gap-2 text-gray-900 font-bold text-xs uppercase tracking-[0.2em]">
+                        <LayoutGrid size={14} className="text-primary" />
+                        <span>Categories</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2 pl-1">
+                        {categories.map((cat) => (
+                            <button
+                                key={cat._id}
+                                onClick={() => handleCategoryFilter(cat._id)}
+                                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${activeCategory === cat._id
+                                    ? 'bg-primary text-white shadow-lg shadow-primary/20'
+                                    : 'bg-gray-50 text-gray-500 hover:bg-gray-100'
+                                    }`}
+                            >
+                                {cat.name}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
                 {/* Brand Filter */}
                 <div className="space-y-4">
                     <div className="flex items-center gap-2 text-gray-900 font-bold text-xs uppercase tracking-[0.2em]">
@@ -115,34 +133,6 @@ const ProductFilters = ({ filters, onFilterChange, onReset, products }) => {
                         ))}
                     </div>
                 </div>
-
-                {/* Dietary Filter */}
-                {availableDietary.length > 0 && (
-                    <div className="space-y-4">
-                        <div className="flex items-center gap-2 text-gray-900 font-bold text-xs uppercase tracking-[0.2em]">
-                            <Leaf size={14} className="text-primary" />
-                            <span>{t('filters', 'dietary')}</span>
-                        </div>
-                        <div className="space-y-3 pl-1">
-                            {availableDietary.map((diet) => (
-                                <label key={diet} className="flex items-center gap-3 cursor-pointer group">
-                                    <div className="relative flex items-center justify-center size-5">
-                                        <input
-                                            type="checkbox"
-                                            checked={filters.dietary.includes(diet)}
-                                            onChange={() => toggleFilter('dietary', diet)}
-                                            className="peer appearance-none size-5 border-2 border-gray-200 rounded-lg checked:bg-primary checked:border-primary transition-all duration-300 cursor-pointer"
-                                        />
-                                        <svg className="absolute size-3 text-white pointer-events-none hidden peer-checked:block transition-all duration-300 transform scale-0 peer-checked:scale-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="4">
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                                        </svg>
-                                    </div>
-                                    <span className={`text-sm font-medium transition-colors duration-300 ${filters.dietary.includes(diet) ? 'text-primary font-bold' : 'text-gray-500 group-hover:text-primary'}`}>{diet}</span>
-                                </label>
-                            ))}
-                        </div>
-                    </div>
-                )}
 
                 {/* Rating Filter */}
                 <div className="space-y-4">

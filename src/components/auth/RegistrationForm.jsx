@@ -16,7 +16,7 @@ const RegistrationForm = () => {
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
     const { register, handleSubmit, watch, formState: { errors } } = useForm();
-    const { login } = useUser();
+    const { login, registerUser } = useUser();
     const { t } = useLanguage();
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -24,7 +24,7 @@ const RegistrationForm = () => {
         console.log("Form Data:", data);
         setIsSubmitting(true);
         try {
-            await login(data); // Auto-login after registration
+            await registerUser(data); // Call backend registration
             showAlert({
                 title: t('auth', 'signupTitle') + '!',
                 text: t('auth', 'signupSubtitle'),
@@ -58,11 +58,15 @@ const RegistrationForm = () => {
                     <InputField
                         label={t('auth', 'nameLabel')}
                         name="fullName"
-                        placeholder={t('auth', 'nameLabel')}
+                        placeholder="Full Name"
                         icon={User}
                         register={register}
                         error={errors.fullName}
-                        rules={{ required: t('errors', 'required') }}
+                        rules={{
+                            required: t('errors', 'required'),
+                            minLength: { value: 3, message: 'Name must be at least 3 characters' },
+                            pattern: { value: /^[a-zA-Z ]+$/, message: 'Name can only contain letters' }
+                        }}
                     />
 
                     <InputField
@@ -76,7 +80,7 @@ const RegistrationForm = () => {
                         rules={{
                             required: t('errors', 'required'),
                             pattern: {
-                                value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
+                                value: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,4}$/,
                                 message: t('errors', 'invalidEmail')
                             }
                         }}
@@ -86,13 +90,17 @@ const RegistrationForm = () => {
                         label={t('auth', 'passwordLabel')}
                         name="password"
                         type={showPassword ? "text" : "password"}
-                        placeholder="Minimum 8 characters"
+                        placeholder="••••••••"
                         icon={Lock}
                         register={register}
                         error={errors.password}
                         rules={{
                             required: t('errors', 'required'),
-                            minLength: { value: 8, message: t('errors', 'shortPassword') }
+                            minLength: { value: 8, message: t('errors', 'shortPassword') },
+                            pattern: {
+                                value: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/,
+                                message: 'Password must include uppercase, lowercase, number and special character'
+                            }
                         }}
                         rightElement={
                             <button

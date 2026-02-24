@@ -12,12 +12,15 @@ const ProductCard = ({ product, isWishlisted, onToggleWishlist, onQuickView }) =
     const { cart, addToCart, updateQuantity } = useCart();
     const { language, t } = useLanguage();
 
-    const mainImage = product.images ? product.images[0].url : product.img;
+    const mainImage = product.images && product.images[0]
+        ? (typeof product.images[0] === 'string' ? product.images[0] : product.images[0].url)
+        : product.img;
     const badgeText = product.inStock === false ? t('product', 'outOfStock') : (product.badge || product.tag);
     const productName = language === 'hi' && product.name_hi ? product.name_hi : product.name;
-    const isOutOfStock = product.inStock === false;
+    const isOutOfStock = product.stock === 0 || product.inStock === false;
 
-    const cartItem = cart.find(item => item.id === product.id);
+    const productId = product.id || product._id;
+    const cartItem = cart.find(item => item.id === productId);
     const discountPercentage = product.oldPrice ? Math.round(((product.oldPrice - product.price) / product.oldPrice) * 100) : 0;
 
     const handleAddToCart = (e) => {
@@ -109,14 +112,14 @@ const ProductCard = ({ product, isWishlisted, onToggleWishlist, onQuickView }) =
                     {cartItem ? (
                         <div className="flex items-center bg-gray-100 rounded-2xl h-10 px-2 border-2 border-primary/10">
                             <button
-                                onClick={(e) => { e.stopPropagation(); updateQuantity(product.id, Math.max(0, parseInt(cartItem.quantity) - 1)); }}
+                                onClick={(e) => { e.stopPropagation(); updateQuantity(productId, Math.max(0, parseInt(cartItem.quantity) - 1)); }}
                                 className="size-8 flex items-center justify-center text-gray-500 hover:text-primary font-black text-lg"
                             >
                                 -
                             </button>
                             <span className="w-8 text-center text-sm font-black text-gray-900">{cartItem.quantity}</span>
                             <button
-                                onClick={(e) => { e.stopPropagation(); updateQuantity(product.id, parseInt(cartItem.quantity) + 1); }}
+                                onClick={(e) => { e.stopPropagation(); updateQuantity(productId, parseInt(cartItem.quantity) + 1); }}
                                 className="size-8 flex items-center justify-center text-gray-500 hover:text-primary font-black text-lg"
                             >
                                 +

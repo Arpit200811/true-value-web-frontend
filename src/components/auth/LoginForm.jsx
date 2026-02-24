@@ -19,19 +19,29 @@ const LoginForm = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const onSubmit = async (data) => {
-        console.log("Login Data:", data);
         setIsSubmitting(true);
         try {
-            await login(data); // Assuming login returns a promise or we can wait for it
+            const response = await login(data);
+
+            // Professional Redirection Logic
+            const userRole = response.data?.role || response.role;
+            const targetPath = userRole === 'admin' ? '/admin' : '/profile';
+
             showAlert({
-                title: t('checkout', 'step3') + '!',
-                text: t('auth', 'loginSubtitle'), // Simplified success message
-                icon: 'success'
+                title: t('auth', 'loginTitle') + '!',
+                text: t('auth', 'loginSubtitle'),
+                icon: 'success',
+                timer: 1500,
+                showConfirmButton: false
             }).then(() => {
-                navigate('/');
+                navigate(targetPath);
             });
         } catch (error) {
-            showAlert({ title: t('errors', 'systemError'), text: error.message, icon: 'error' });
+            showAlert({
+                title: t('errors', 'systemError'),
+                text: error.message || 'Authentication Failed',
+                icon: 'error'
+            });
         } finally {
             setIsSubmitting(false);
         }
@@ -56,14 +66,14 @@ const LoginForm = () => {
                         label={t('auth', 'emailLabel')}
                         name="email"
                         type="email"
-                        placeholder="e.g. alex@example.com"
+                        placeholder="admin@truevalue.com"
                         icon={Mail}
                         register={register}
                         error={errors.email}
                         rules={{
                             required: t('errors', 'required'),
                             pattern: {
-                                value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
+                                value: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,4}$/,
                                 message: t('errors', 'invalidEmail')
                             }
                         }}
@@ -78,7 +88,10 @@ const LoginForm = () => {
                             icon={Lock}
                             register={register}
                             error={errors.password}
-                            rules={{ required: t('errors', 'required') }}
+                            rules={{
+                                required: t('errors', 'required'),
+                                minLength: { value: 6, message: t('errors', 'shortPassword') }
+                            }}
                             rightElement={
                                 <button
                                     type="button"
